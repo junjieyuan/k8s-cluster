@@ -203,7 +203,10 @@ and `infrastructure/external-dns/deploy.sh`. Infrastructure components use
 - **Comments** — concise and factual. Describe *why*, not *what*.
 - **Privilege** — scripts that need root auto-escalate via
   `exec sudo "$0" "$@"` when `$EUID -ne 0`. Exceptions:
-  `bootstrap/build-ignition.sh` (butane/envsubst as normal user).
+  `bootstrap/build-ignition.sh` (butane/envsubst as normal user) and
+  `bootstrap/vm-image-upload.sh` (per-command `sudo` via a `SUDO` array —
+  empty when already root; only virsh, volume verification, and chown
+  need root).
 
 ## Execution split: host vs VM
 

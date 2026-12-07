@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Auto-escalate to root (virsh requires privileges)
+# Privilege is per-command, not whole-script: only virsh, reading the
+# uploaded volume for verification (pool dir is root:qemu 0710), and chown
+# need root. Empty when already root.
+SUDO=()
 if [[ $EUID -ne 0 ]]; then
-    exec sudo bash "$0" "$@"
+    command -v sudo >/dev/null 2>&1 || { echo "Error: sudo not found (or run as root)" >&2; exit 1; }
+    SUDO=(sudo)
 fi
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
     cat <<'EOF'
@@ -60,37 +62,37 @@ echo "Format: $FORMAT" >&2
 echo "" >&2
 
 # Check pool exists
-if ! virsh pool-info "$POOL" &>/dev/null; then
+if ! "${SUDO[@]}" virsh pool-info "$POOL" &>/dev/null; then
     echo "Error: storage pool '$POOL' not found" >&2
     exit 1
 fi
 
 # Check if volume already exists
-if virsh vol-info --pool "$POOL" "$VOL_NAME" &>/dev/null; then
+if "${SUDO[@]}" virsh vol-info --pool "$POOL" "$VOL_NAME" &>/dev/null; then
     echo "Error: volume '$VOL_NAME' already exists in pool '$POOL'" >&2
     exit 1
 fi
 
 # Trap to clean up a partially-created volume on interrupt or error
 _vol_cleanup() {
-    if virsh vol-info --pool "$POOL" "$VOL_NAME" &>/dev/null; then
+    if "${SUDO[@]}" virsh vol-info --pool "$POOL" "$VOL_NAME" &>/dev/null; then
         echo "Cleaning up volume '$VOL_NAME'..." >&2
-        virsh vol-delete --pool "$POOL" "$VOL_NAME" 2>/dev/null || true
+        "${SUDO[@]}" virsh vol-delete --pool "$POOL" "$VOL_NAME" 2>/dev/null || true
     fi
 }
 trap _vol_cleanup ERR INT TERM
 
 echo "Creating volume..." >&2
-virsh vol-create-as "$POOL" "$VOL_NAME" "$SIZE" --format "$FORMAT"
+"${SUDO[@]}" virsh vol-create-as "$POOL" "$VOL_NAME" "$SIZE" --format "$FORMAT"
 
 echo "Uploading..." >&2
-virsh vol-upload --pool "$POOL" "$VOL_NAME" "$IMAGE_FILE"
+"${SUDO[@]}" virsh vol-upload --pool "$POOL" "$VOL_NAME" "$IMAGE_FILE"
 
 echo "Verifying SHA512..." >&2
-VOL_PATH=$(virsh vol-path --pool "$POOL" "$VOL_NAME")
+VOL_PATH=$("${SUDO[@]}" virsh vol-path --pool "$POOL" "$VOL_NAME")
 
 SRC_HASH=$(sha512sum "$IMAGE_FILE" | awk '{print $1}')
-DST_HASH=$(sha512sum "$VOL_PATH" | awk '{print $1}')
+DST_HASH=$("${SUDO[@]}" sha512sum "$VOL_PATH" | awk '{print $1}')
 
 if [[ "$SRC_HASH" == "$DST_HASH" ]]; then
     echo "  [OK] SHA512 matches" >&2
@@ -102,7 +104,7 @@ else
 fi
 
 echo "Setting ownership to qemu:qemu..." >&2
-chown qemu:qemu "$VOL_PATH"
+"${SUDO[@]}" chown qemu:qemu "$VOL_PATH"
 
 trap - ERR INT TERM
 echo "" >&2
