@@ -115,10 +115,13 @@ also need a comment line as the first line of every document after the first
   This file does not duplicate them — they drift.
 - **Kubernetes** — `kubeadm` pins versions via `.env` or `--kubernetes-version`.
   **CRI-O** — version matches Kubernetes minor. Never use `stable`/`latest` markers.
-- **升级顺序** — rpm-ostree 更新 kubelet/kubeadm 后，**必须**在 control-plane 节点上运行
+- **升级顺序** — 就地升级仅适用于同 minor 内的补丁更新；跨 minor 升级走
+  `docs/control-plane-upgrade.md` / `docs/worker-upgrade.md` / `docs/gpu-worker-upgrade.md`
+  的 VM 替换流程。rpm-ostree 更新 kubelet/kubeadm 后，**必须**在 control-plane 节点上运行
   `sudo kubeadm upgrade plan` 查看可升级版本，确认后运行
   `sudo kubeadm upgrade apply <version>` 升级控制面静态 pod
   （apiserver/controller-manager/scheduler），否则 kubelet 与控制面版本会不一致。
+  worker 节点上运行 `sudo kubeadm upgrade node` 升级本地 kubelet 配置。
 - **Container images** — pin `images.newTag` as `tag@digest` (tag for
   humans, digest authoritative for pulls).
 - **Digest maintenance** — on a tag bump update BOTH halves of `newTag`.
