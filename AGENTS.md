@@ -190,12 +190,10 @@ docs/                           # Detailed reference: upgrade guides, known issu
 │                               # checklists, component setup notes
 ```
 
-## Shell scripts (bootstrap + infrastructure)
+## Shell scripts
 
-The only shell scripts in this repo are the bootstrap scripts plus two
-kubectl-based CRD bootstrap helpers: `infrastructure/cilium/pre-apply.sh`
-and `infrastructure/external-dns/deploy.sh`. Infrastructure components use
-`kubectl kustomize`.
+All shell scripts in this repo are bash and follow the conventions below.
+Infrastructure components use `kubectl kustomize`.
 
 - `SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"` to locate
   sibling resources. All scripts can be run from any directory.
